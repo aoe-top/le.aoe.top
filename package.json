@@ -1,0 +1,23 @@
+{
+  "name": "le.aoe.top",
+  "private": true,
+  "type": "module",
+  "packageManager": "yarn@1.22.22",
+  "engines": {
+    "node": ">=24",
+    "yarn": "1.22.22"
+  },
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "build:drafts": "SHOW_DRAFTS=1 astro build",
+    "preview": "astro preview",
+    "verify": "node scripts/check-dist.mjs",
+    "verify:drafts": "node scripts/check-dist.mjs --drafts",
+    "deploy": "bash scripts/deploy-pages.sh"
+  },
+  "dependencies": {
+    "@astrojs/markdown-satteri": "^0.5.1",
+    "astro": "7.5.3"
+  }
+}

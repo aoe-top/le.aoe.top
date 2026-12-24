@@ -1,0 +1,77 @@
+---
+import { Image } from 'astro:assets';
+import Base from '../layouts/Base.astro';
+import site from '../../site.config.mjs';
+import { getOffers, heading, pageUrl } from '../lib/offers';
+
+const offers = await getOffers();
+const home = pageUrl('/');
+
+const graph: object[] = [
+  {
+    '@type': 'WebSite',
+    '@id': `${home}#website`,
+    name: site.name,
+    url: home,
+    description: site.description,
+    inLanguage: 'zh-CN',
+    publisher: { '@id': `${home}#owner` },
+  },
+  {
+    '@type': 'Person',
+    '@id': `${home}#owner`,
+    name: site.ownerName,
+    email: `mailto:${site.email}`,
+    url: home,
+  },
+];
+if (offers.length > 0) {
+  graph.push({
+    '@type': 'ItemList',
+    name: `${site.name} 推广列表`,
+    itemListElement: offers.map((offer, i) => ({
+      '@type': 'ListItem',
+      position: i + 1,
+      url: pageUrl(`/${offer.id}/`),
+      name: heading(offer.data),
+    })),
+  });
+}
+---
+
+<Base
+  title={`${site.name} - ${site.tagline}`}
+  description={site.description}
+  path="/"
+  jsonLd={{ '@context': 'https://schema.org', '@graph': graph }}
+>
+  <h1 class="home-title">{site.tagline}</h1>
+  {
+    offers.length > 0 ? (
+      <ul class="cards">
+        {offers.map((offer) => (
+          <li>
+            <a class="card" href={`/${offer.id}/`}>
+              <Image class="card-icon" src={offer.data.icon} alt="" width={56} height={56} />
+              <span class="card-body">
+                <span class="card-title">
+                  {offer.data.title}
+                  {offer.data.draft && <span class="badge">草稿</span>}
+                </span>
+                <span class="card-platform">{heading(offer.data)}</span>
+                <span class="card-desc">{offer.data.description}</span>
+              </span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    ) : (
+      <section class="empty">
+        <p class="empty-title">内容整理中</p>
+        <p>
+          第一批推广正在整理。广告主合作请发邮件到 <a href={`mailto:${site.email}`}>{site.email}</a>。
+        </p>
+      </section>
+    )
+  }
+</Base>

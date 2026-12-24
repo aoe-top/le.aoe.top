@@ -1,0 +1,362 @@
+/* 手机优先；浅色/深色跟随系统；只用系统字体 */
+:root {
+  color-scheme: light dark;
+  --bg: #ffffff;
+  --surface: #f5f6f8;
+  --text: #16181d;
+  --muted: #5d6470;
+  --border: #e3e6ea;
+  --accent: #1f6feb;
+  --accent-text: #ffffff;
+  --warn-bg: #fff4e5;
+  --warn-text: #8a4b00;
+  --radius: 14px;
+  font-family: system-ui, -apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC',
+    sans-serif;
+  line-height: 1.7;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #111318;
+    --surface: #1b1e25;
+    --text: #e8eaee;
+    --muted: #a0a7b3;
+    --border: #2c313a;
+    --accent: #5b9dff;
+    --accent-text: #0b1220;
+    --warn-bg: #3a2a12;
+    --warn-text: #ffcf8a;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 16px;
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+a {
+  color: var(--accent);
+}
+
+img {
+  max-width: 100%;
+  height: auto;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.wrap {
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 0 16px;
+}
+
+main.wrap {
+  flex: 1;
+  padding-top: 20px;
+  padding-bottom: 40px;
+}
+
+/* 页头 */
+.site-header {
+  border-bottom: 1px solid var(--border);
+}
+.site-header .wrap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  padding-top: 14px;
+  padding-bottom: 14px;
+}
+.brand {
+  color: var(--text);
+  font-weight: 700;
+  font-size: 1.15rem;
+  text-decoration: none;
+}
+.tagline {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+/* 页脚 */
+.site-footer {
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+.site-footer .wrap {
+  padding-top: 16px;
+  padding-bottom: 24px;
+}
+.site-footer p {
+  margin: 0 0 8px;
+}
+
+/* 首页 */
+.home-title {
+  font-size: 1.4rem;
+  margin: 0 0 16px;
+}
+.cards {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+.card {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: inherit;
+  text-decoration: none;
+}
+.card:hover {
+  border-color: var(--accent);
+}
+.card-icon {
+  flex: none;
+  width: 56px;
+  height: 56px;
+  border-radius: 12px;
+  object-fit: contain;
+  background: var(--bg);
+}
+.card-body {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.card-title {
+  font-weight: 600;
+  font-size: 1.05rem;
+}
+.card-platform {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+.card-desc {
+  margin-top: 4px;
+  font-size: 0.92rem;
+}
+
+.empty {
+  padding: 40px 0;
+  text-align: center;
+}
+.empty-title {
+  font-size: 1.3rem;
+  font-weight: 700;
+  margin: 0 0 8px;
+}
+
+.badge {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--warn-bg);
+  color: var(--warn-text);
+  font-size: 0.75rem;
+  font-weight: 600;
+  vertical-align: middle;
+}
+
+/* 详情页 */
+.crumbs {
+  font-size: 0.85rem;
+  color: var(--muted);
+  margin-bottom: 16px;
+}
+.crumbs a {
+  color: var(--muted);
+}
+.offer-head {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+}
+.offer-icon {
+  flex: none;
+  width: 64px;
+  height: 64px;
+  border-radius: 14px;
+  object-fit: contain;
+  background: var(--surface);
+}
+.offer h1 {
+  font-size: 1.45rem;
+  line-height: 1.35;
+  margin: 0;
+}
+.offer-title {
+  margin: 2px 0 0;
+  font-weight: 600;
+}
+.meta {
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+.lead {
+  margin: 16px 0;
+}
+.expired {
+  margin: 0 0 16px;
+  padding: 10px 14px;
+  border-radius: var(--radius);
+  background: var(--warn-bg);
+  color: var(--warn-text);
+  font-weight: 600;
+}
+
+.action {
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  display: grid;
+  gap: 12px;
+}
+.code-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.code-label {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+.code {
+  font: 600 1.1rem/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  padding: 6px 12px;
+  border: 1px dashed var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+  word-break: break-all;
+  user-select: all;
+}
+.copy,
+.go {
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 10px;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.copy {
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+}
+.go-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.go {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--accent);
+  color: var(--accent-text);
+  text-decoration: none;
+  flex: 1 1 200px;
+}
+.ad-label {
+  padding: 1px 8px;
+  border: 1px solid var(--muted);
+  border-radius: 6px;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.prose {
+  margin-top: 24px;
+}
+.prose h2 {
+  font-size: 1.2rem;
+  margin: 28px 0 8px;
+}
+.prose h3 {
+  font-size: 1.05rem;
+  margin: 20px 0 6px;
+}
+.prose code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  background: var(--surface);
+  padding: 1px 5px;
+  border-radius: 5px;
+}
+.prose pre {
+  overflow-x: auto;
+  padding: 12px;
+  border-radius: 10px;
+  background: var(--surface);
+}
+.prose pre code {
+  padding: 0;
+}
+.prose table {
+  border-collapse: collapse;
+  display: block;
+  overflow-x: auto;
+}
+.prose th,
+.prose td {
+  border: 1px solid var(--border);
+  padding: 6px 10px;
+}
+.prose td:first-child {
+  white-space: nowrap;
+}
+.prose blockquote {
+  margin: 0;
+  padding-left: 14px;
+  border-left: 3px solid var(--border);
+  color: var(--muted);
+}
+
+@media (min-width: 640px) {
+  .cards {
+    grid-template-columns: 1fr 1fr;
+  }
+  .home-title {
+    font-size: 1.6rem;
+  }
+  .offer h1 {
+    font-size: 1.7rem;
+  }
+  .go {
+    flex: 0 0 auto;
+  }
+}

@@ -1,0 +1,82 @@
+---
+import site from '../../site.config.mjs';
+import { pageUrl } from '../lib/offers';
+import defaultOg from '../assets/og-default.png';
+import '../styles/global.css';
+
+interface Props {
+  title: string;
+  description: string;
+  // 站内路径，带尾斜杠，例如 /slug/。不传就不输出 canonical（404 页）。
+  path?: string;
+  keywords?: string[];
+  ogImage?: ImageMetadata;
+  noindex?: boolean;
+  jsonLd?: object;
+}
+
+const { title, description, path, keywords = [], ogImage = defaultOg, noindex = false, jsonLd } = Astro.props;
+const canonical = path ? pageUrl(path) : undefined;
+const ogImageUrl = pageUrl(ogImage.src);
+const { google, bing, baidu } = site.verification;
+---
+
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    {keywords.length > 0 && <meta name="keywords" content={keywords.join(',')} />}
+    {canonical && <link rel="canonical" href={canonical} />}
+    {noindex && <meta name="robots" content="noindex" />}
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#111318" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="sitemap" href="/sitemap.xml" />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="zh_CN" />
+    <meta property="og:site_name" content={site.name} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    {canonical && <meta property="og:url" content={canonical} />}
+    <meta property="og:image" content={ogImageUrl} />
+    <meta property="og:image:width" content={String(ogImage.width)} />
+    <meta property="og:image:height" content={String(ogImage.height)} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={ogImageUrl} />
+
+    {google && <meta name="google-site-verification" content={google} />}
+    {bing && <meta name="msvalidate.01" content={bing} />}
+    {baidu && <meta name="baidu-site-verification" content={baidu} />}
+
+    {jsonLd && <script type="application/ld+json" set:html={JSON.stringify(jsonLd).replace(/</g, '\\u003c')} />}
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="wrap">
+        <a class="brand" href="/">{site.name}</a>
+        <span class="tagline">{site.tagline}</span>
+      </div>
+    </header>
+    <main class="wrap">
+      <slot />
+    </main>
+    <footer class="site-footer">
+      <div class="wrap">
+        <p class="disclosure">
+          推广披露：本站是站长的推广站，页面上的外部链接（包括标「广告」的按钮）都是推广链接。你通过这些链接注册或下单，站长可能获得平台给的奖励。各平台的规则以平台官方页面为准，领取前请先核对。
+        </p>
+        <p>
+          广告合作：<a href={`mailto:${site.email}`}>{site.email}</a>
+        </p>
+        <p class="copyright">© {new Date().getFullYear()} {site.name}</p>
+      </div>
+    </footer>
+  </body>
+</html>

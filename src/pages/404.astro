@@ -1,0 +1,11 @@
+---
+import Base from '../layouts/Base.astro';
+import site from '../../site.config.mjs';
+---
+
+<Base title={`页面不存在 - ${site.name}`} description="你要找的页面不存在，可能已经下线。" noindex>
+  <section class="empty">
+    <h1 class="empty-title">页面不存在</h1>
+    <p>这条推广可能已经下线了。<a href="/">回到首页</a>看看其他内容。</p>
+  </section>
+</Base>
