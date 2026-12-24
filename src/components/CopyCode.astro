@@ -1,0 +1,31 @@
+---
+// 推广码和「复制」按钮。全站只有这里带脚本，只在有 code 的页面出现。
+interface Props {
+  code: string;
+}
+const { code } = Astro.props;
+---
+
+<div class="code-row">
+  <span class="code-label">码</span>
+  <code class="code" id="offer-code">{code}</code>
+  <button type="button" class="copy" data-copy-target="offer-code">复制</button>
+</div>
+
+<script>
+  document.querySelectorAll<HTMLButtonElement>('[data-copy-target]').forEach((button) => {
+    button.addEventListener('click', async () => {
+      const el = document.getElementById(button.dataset.copyTarget ?? '');
+      if (!el) return;
+      try {
+        await navigator.clipboard.writeText(el.textContent ?? '');
+        button.textContent = '已复制';
+      } catch {
+        // 剪贴板接口不可用时，选中文字让用户自己复制
+        getSelection()?.selectAllChildren(el);
+        button.textContent = '已选中，请手动复制';
+      }
+      setTimeout(() => (button.textContent = '复制'), 2000);
+    });
+  });
+</script>

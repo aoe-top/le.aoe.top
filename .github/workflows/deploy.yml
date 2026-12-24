@@ -1,0 +1,91 @@
+# 构建、检查并发布 https://le.aoe.top
+#
+# - pull_request：只构建和检查，不发布。
+# - push 到 main、手动运行：构建、检查后发布。
+# 本仓库是私有的，产物推到公开仓库 aoe-top/le.aoe.top-pages 的 gh-pages 分支，由它的 Pages 托管。
+# 推送用那个仓库的部署密钥（只能写那一个仓库），私钥存在本仓库的 secret PAGES_DEPLOY_KEY。
+# secret 不存在时跳过发布，只打一条 warning，run 不失败。
+name: Build and deploy
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# main 上同一时间只发布一次，排队的不打断正在跑的；PR 上新的提交取消旧的检查
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      TZ: Asia/Shanghai
+      ASTRO_TELEMETRY_DISABLED: 1
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # 和 package.json 的 engines（>=24）一致；Node 24 自带 corepack
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - run: corepack enable
+
+      - run: yarn install --frozen-lockfile
+
+      - name: Build with drafts and check every page
+        run: |
+          yarn build:drafts
+          yarn verify:drafts
+
+      # 最后一次构建是正式构建，下面发布的就是它
+      - name: Build for production and check
+        run: |
+          yarn build
+          yarn verify
+
+      - name: Check deploy key
+        id: key
+        if: github.event_name != 'pull_request'
+        env:
+          DEPLOY_KEY: ${{ secrets.PAGES_DEPLOY_KEY }}
+        run: |
+          if [ -z "$DEPLOY_KEY" ]; then
+            echo "::warning::没有 secret PAGES_DEPLOY_KEY，这次跳过发布"
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Set up deploy key
+        if: steps.key.outputs.ok == 'true'
+        env:
+          DEPLOY_KEY: ${{ secrets.PAGES_DEPLOY_KEY }}
+        run: |
+          install -m 700 -d "$RUNNER_TEMP/ssh"
+          printf '%s\n' "$DEPLOY_KEY" > "$RUNNER_TEMP/ssh/key"
+          chmod 600 "$RUNNER_TEMP/ssh/key"
+          # GitHub 公布的主机公钥（gh api meta），不在运行时扫描
+          echo 'github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl' > "$RUNNER_TEMP/ssh/known_hosts"
+
+      - name: Publish to aoe-top/le.aoe.top-pages (gh-pages)
+        if: steps.key.outputs.ok == 'true'
+        env:
+          SKIP_BUILD: 1
+          PAGES_REPO: git@github.com:aoe-top/le.aoe.top-pages.git
+          PAGES_BRANCH: gh-pages
+          GIT_SSH_COMMAND: ssh -i ${{ runner.temp }}/ssh/key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=${{ runner.temp }}/ssh/known_hosts
+        run: yarn deploy
+
+      - name: Remove deploy key
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/ssh"

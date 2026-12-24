@@ -1,0 +1,110 @@
+---
+import { Image } from 'astro:assets';
+import { render } from 'astro:content';
+import Base from '../layouts/Base.astro';
+import CopyCode from '../components/CopyCode.astro';
+import site from '../../site.config.mjs';
+import {
+  formatDate,
+  getOffers,
+  heading,
+  isExpired,
+  metaKeywords,
+  pageTitle,
+  pageUrl,
+  type Offer,
+} from '../lib/offers';
+
+export async function getStaticPaths() {
+  const offers = await getOffers();
+  return offers.map((offer) => ({ params: { slug: offer.id }, props: { offer } }));
+}
+
+const { offer } = Astro.props as { offer: Offer };
+const { data } = offer;
+const { Content } = await render(offer);
+
+const path = `/${offer.id}/`;
+const url = pageUrl(path);
+const home = pageUrl('/');
+const h1 = heading(data);
+const expired = isExpired(data);
+
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@type': 'WebPage',
+      '@id': `${url}#webpage`,
+      url,
+      name: pageTitle(data),
+      description: data.description,
+      inLanguage: 'zh-CN',
+      dateModified: formatDate(data.updated),
+      isPartOf: { '@type': 'WebSite', '@id': `${home}#website`, name: site.name, url: home },
+      breadcrumb: { '@id': `${url}#breadcrumb` },
+    },
+    {
+      '@type': 'BreadcrumbList',
+      '@id': `${url}#breadcrumb`,
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: site.name, item: home },
+        { '@type': 'ListItem', position: 2, name: h1, item: url },
+      ],
+    },
+  ],
+};
+---
+
+<Base
+  title={pageTitle(data)}
+  description={data.description}
+  path={path}
+  keywords={metaKeywords(data)}
+  ogImage={data.ogImage}
+  noindex={data.draft}
+  jsonLd={jsonLd}
+>
+  <nav class="crumbs" aria-label="面包屑">
+    <a href="/">{site.name}</a> <span aria-hidden="true">/</span> <span>{h1}</span>
+  </nav>
+
+  <article class="offer">
+    <header class="offer-head">
+      <Image class="offer-icon" src={data.icon} alt={`${data.platform}图标`} width={80} height={80} loading="eager" />
+      <div>
+        <h1>
+          {h1}
+          {data.draft && <span class="badge">草稿</span>}
+        </h1>
+        <p class="offer-title">{data.title}</p>
+        {data.aliases && data.aliases.length > 0 && <p class="meta">也叫：{data.aliases.join('、')}</p>}
+      </div>
+    </header>
+
+    <p class="lead">{data.description}</p>
+
+    {expired && data.expires && (
+      <p class="expired" role="status">已过期：这条推广的有效期到 {formatDate(data.expires)}，可能已经领不到了。</p>
+    )}
+
+    <section class="action" aria-label="领取">
+      {data.code && <CopyCode code={data.code} />}
+      <div class="go-row">
+        <a class="go" href={data.url} rel="sponsored nofollow noopener" target="_blank" data-offer-link>
+          打开{data.platform}
+        </a>
+        <span class="ad-label">广告</span>
+      </div>
+      <p class="meta">
+        最后核实：<time datetime={formatDate(data.updated)}>{formatDate(data.updated)}</time>
+        {data.expires && !expired && <> · 有效期至 <time datetime={formatDate(data.expires)}>{formatDate(data.expires)}</time></>}
+      </p>
+    </section>
+
+    <div class="prose">
+      <Content />
+    </div>
+  </article>
+</Base>
+
