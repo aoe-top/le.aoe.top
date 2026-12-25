@@ -4,7 +4,7 @@
 
 - 技术：Astro 7 + yarn 1.22.22，Node ≥ 24（推荐 24 LTS）。页面不带 JS，只有「复制优惠码」按钮有一小段脚本。
 - 内容：`src/content/offers/` 下一个 Markdown 文件就是一条推广，文件名就是网址。
-- 发布：合并到 `main` 后 GitHub Actions 自动构建、检查，再推到公开仓库 [aoe-top/le.aoe.top-pages](https://github.com/aoe-top/le.aoe.top-pages) 的 `gh-pages` 分支。
+- 发布：合并到 `main` 后 GitHub Actions 自动构建、检查，再推到本仓库的 `gh-pages` 分支，Pages 从这个分支发布。
 
 ## 加一条内容
 
@@ -92,7 +92,7 @@
 | `ownerName` | `le.aoe.top 站长` | 首页结构化数据（Person） |
 | `verification` | 都是空 | Google、Bing、百度的站点验证码，填了才输出对应的 `<meta>` |
 
-改了 `domain`，还要同步改 `public/CNAME`（`yarn verify` 会检查两者一致），并在发布仓库的 Pages 设置里改自定义域名。默认分享图 `src/assets/og-default.png` 上印着站名，改站名后可以换一张 1200×630 的图。
+改了 `domain`，还要同步改 `public/CNAME`（`yarn verify` 会检查两者一致），并在本仓库的 Pages 设置（Settings → Pages）里改自定义域名。默认分享图 `src/assets/og-default.png` 上印着站名，改站名后可以换一张 1200×630 的图。
 
 ## 提交到搜索引擎
 
@@ -104,8 +104,9 @@
 
 ## 发布
 
-- **自动**：`main` 有新提交时，`.github/workflows/deploy.yml` 构建（含草稿和不含草稿各一次）并检查，然后用 secret `PAGES_DEPLOY_KEY`（发布仓库的部署密钥）把 `dist/` 作为一个普通提交推到 `aoe-top/le.aoe.top-pages` 的 `gh-pages` 分支。没有这个 secret 时跳过发布，只给一条 warning。PR 上只构建和检查，不发布。
-- **手动**：在本机跑 `yarn deploy`。它会构建、检查，再用本机 git 的 HTTPS 凭据推到同一个分支。内容没变就不提交。
+- **自动**：`main` 有新提交时，`.github/workflows/deploy.yml` 构建（含草稿和不含草稿各一次）并检查，然后用 `GITHUB_TOKEN` 把 `dist/` 作为一个普通提交推到本仓库的 `gh-pages` 分支，Pages 从它的根目录发布。用 `GITHUB_TOKEN` 推的提交不会自动触发 Pages 构建，所以推完后 workflow 会请求一次构建，并等它按 `gh-pages` 的头建好，约 5 分钟内没建好 run 就失败。本仓库还没开 Pages 时只给一条 warning。只有发布这个 job 有写权限，它不装依赖。PR 上只构建和检查，不发布；在别的分支上手动运行也不发布。在 `main` 上手动运行 `Build and deploy` 可以重新发布一次。
+- **手动**：在本机跑 `yarn deploy`。它只发布 `origin/main` 的最新提交：工作区要干净，当前 HEAD 要等于 `origin/main`，否则直接退出。它会构建、检查，再用本机 git 的 HTTPS 凭据推到本仓库的 `gh-pages`，Pages 会自动重新构建。内容没变就不提交。
+- 不强推，每次发布都留一个提交。`gh-pages` 还不存在时，第一次发布会建一个不带源码历史的新分支。`gh-pages` 只放构建产物，不要手改，也不要往里合并 `main`。
 - `public/CNAME` 和 `public/.nojekyll` 会原样进 `dist/`。CNAME 保住自定义域名，`.nojekyll` 让 Pages 不跑 Jekyll（否则 `_astro/` 目录会被丢掉）。
 
 ## 目录

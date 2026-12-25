@@ -1,10 +1,11 @@
 # 构建、检查并发布 https://le.aoe.top
 #
-# - pull_request：只构建和检查，不发布。
-# - push 到 main、手动运行：构建、检查后发布。
-# 本仓库是私有的，产物推到公开仓库 aoe-top/le.aoe.top-pages 的 gh-pages 分支，由它的 Pages 托管。
-# 推送用那个仓库的部署密钥（只能写那一个仓库），私钥存在本仓库的 secret PAGES_DEPLOY_KEY。
-# secret 不存在时跳过发布，只打一条 warning，run 不失败。
+# - pull_request：只构建和检查，不发布，token 只读。
+# - push 到 main、在 main 上手动运行：构建、检查，再把 dist/ 推到本仓库的 gh-pages 分支，
+#   Pages 从 gh-pages 根目录发布。别的分支上手动运行只构建和检查。
+# 推送用 GITHUB_TOKEN，写权限（contents、pages）只给 deploy 这个 job，它不装依赖。
+# GITHUB_TOKEN 推的提交不会触发 Pages 构建，所以 deploy 推完后显式请求一次构建，
+# 并等它按 gh-pages 的头建好。
 name: Build and deploy
 
 on:
@@ -53,39 +54,87 @@ jobs:
           yarn build
           yarn verify
 
-      - name: Check deploy key
-        id: key
-        if: github.event_name != 'pull_request'
-        env:
-          DEPLOY_KEY: ${{ secrets.PAGES_DEPLOY_KEY }}
-        run: |
-          if [ -z "$DEPLOY_KEY" ]; then
-            echo "::warning::没有 secret PAGES_DEPLOY_KEY，这次跳过发布"
-            echo "ok=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "ok=true" >> "$GITHUB_OUTPUT"
-          fi
+      # .nojekyll 是隐藏文件，要显式带上
+      - name: Upload dist for deploy
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@v7
+        with:
+          name: dist
+          path: dist
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
 
-      - name: Set up deploy key
-        if: steps.key.outputs.ok == 'true'
-        env:
-          DEPLOY_KEY: ${{ secrets.PAGES_DEPLOY_KEY }}
-        run: |
-          install -m 700 -d "$RUNNER_TEMP/ssh"
-          printf '%s\n' "$DEPLOY_KEY" > "$RUNNER_TEMP/ssh/key"
-          chmod 600 "$RUNNER_TEMP/ssh/key"
-          # GitHub 公布的主机公钥（gh api meta），不在运行时扫描
-          echo 'github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl' > "$RUNNER_TEMP/ssh/known_hosts"
+  deploy:
+    needs: build
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pages: write
+    env:
+      TZ: Asia/Shanghai
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
-      - name: Publish to aoe-top/le.aoe.top-pages (gh-pages)
-        if: steps.key.outputs.ok == 'true'
+      # 只给 scripts/check-dist.mjs 用（只用 node 内置模块），这个 job 不跑 yarn
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist
+
+      # gh auth setup-git 让 git 从环境变量 GH_TOKEN 取凭据，token 不写进任何文件
+      - name: Publish to gh-pages
         env:
           SKIP_BUILD: 1
-          PAGES_REPO: git@github.com:aoe-top/le.aoe.top-pages.git
-          PAGES_BRANCH: gh-pages
-          GIT_SSH_COMMAND: ssh -i ${{ runner.temp }}/ssh/key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=${{ runner.temp }}/ssh/known_hosts
-        run: yarn deploy
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh auth setup-git
+          bash scripts/deploy-pages.sh
 
-      - name: Remove deploy key
-        if: always()
-        run: rm -rf "$RUNNER_TEMP/ssh"
+      # 没有新提交（内容没变、手动运行）时也请求，保证线上就是 gh-pages 的头
+      - name: Request Pages build and wait for it
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          api="repos/$GITHUB_REPOSITORY/pages"
+          if ! out="$(gh api "$api" 2>&1)"; then
+            if grep -q 'HTTP 404' <<<"$out"; then
+              echo "::warning::本仓库还没开 Pages，跳过请求构建"
+              exit 0
+            fi
+            echo "$out" >&2
+            exit 1
+          fi
+          head="$(gh api "repos/$GITHUB_REPOSITORY/branches/gh-pages" --jq .commit.sha)"
+          prev="$(gh api "$api/builds/latest" --jq .url 2>/dev/null || true)"
+          gh api -X POST "$api/builds" --jq '"已请求构建：" + .status'
+          # 最多等 5 分钟：要等到一次新的构建 built，而且建的就是 gh-pages 的头
+          latest='{}'
+          for _ in $(seq 30); do
+            sleep 10
+            latest="$(gh api "$api/builds/latest")" || continue
+            url="$(jq -r .url <<<"$latest")"
+            status="$(jq -r .status <<<"$latest")"
+            commit="$(jq -r .commit <<<"$latest")"
+            echo "build ${url##*/}: $status ${commit:0:7}"
+            [ "$url" = "$prev" ] && continue
+            if [ "$status" = built ] && [ "$commit" = "$head" ]; then
+              echo "✓ Pages 已按 gh-pages 的头 ${head:0:7} 建好"
+              exit 0
+            fi
+            # errored，或 built 了别的提交：不用再等
+            if [ "$status" = errored ] || [ "$status" = built ]; then
+              break
+            fi
+          done
+          echo "::error::Pages 没有按 gh-pages 的头 ${head:0:7} 建好，最新一次构建："
+          jq 'del(.pusher)' <<<"$latest"
+          exit 1
