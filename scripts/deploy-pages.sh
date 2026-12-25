@@ -2,17 +2,17 @@
 # 构建并发布到 GitHub Pages。平时由 .github/workflows/deploy.yml 在 main 更新后自动运行；
 # 本机也能跑：yarn deploy（用本机 git 的 HTTPS 凭据推送）。
 #
-# 源码仓库 aoe-top/le.aoe.top 是私有的，构建产物推到公开仓库
-# aoe-top/le.aoe.top-pages 的 gh-pages 分支，由它的 Pages 托管。
+# 构建产物推到本仓库 aoe-top/le.aoe.top 的 gh-pages 分支，Pages 从它的根目录发布。
 # 每次发布是一个普通提交，不强推，发布历史都留着；内容没变就不提交。
+# 分支还不存在时，建一个没有父提交的新分支（孤儿分支），不带源码历史。
 #
 # 环境变量：
-#   PAGES_REPO    发布仓库地址，CI 里换成 SSH 地址
+#   PAGES_REPO    推送地址，默认本仓库（测试时可换成本机的假仓库）
 #   PAGES_BRANCH  发布分支，默认 gh-pages
 #   SKIP_BUILD=1  CI 里前面已经构建过时跳过构建（仍会再检查一遍 dist）
 set -euo pipefail
 
-REPO="${PAGES_REPO:-https://github.com/aoe-top/le.aoe.top-pages.git}"
+REPO="${PAGES_REPO:-https://github.com/aoe-top/le.aoe.top.git}"
 BRANCH="${PAGES_BRANCH:-gh-pages}"
 
 cd "$(dirname "$0")/.."
@@ -30,7 +30,17 @@ yarn verify
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 
-git clone -q --depth 1 --branch "$BRANCH" "$REPO" "$work"
+# ls-remote 返回 2 表示分支不存在；别的非 0（网络、权限）直接失败
+if git ls-remote --exit-code --heads "$REPO" "refs/heads/$BRANCH" >/dev/null; then
+  git clone -q --depth 1 --branch "$BRANCH" "$REPO" "$work"
+else
+  rc=$?
+  [ "$rc" -eq 2 ] || exit "$rc"
+  echo "· ${BRANCH} 还不存在，新建孤儿分支"
+  git init -q "$work"
+  git -C "$work" symbolic-ref HEAD "refs/heads/$BRANCH"
+  git -C "$work" remote add origin "$REPO"
+fi
 # 换成这次的构建结果：旧文件全删掉，只留 .git
 find "$work" -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
 cp -R dist/. "$work/"
