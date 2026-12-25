@@ -6,6 +6,9 @@
 # 每次发布是一个普通提交，不强推，发布历史都留着；内容没变就不提交。
 # 分支还不存在时，建一个没有父提交的新分支（孤儿分支），不带源码历史。
 #
+# 只发布 main：CI 由 workflow 的条件保证；本机要求工作区干净，且 HEAD 就是 origin 上最新的 main。
+# 本机推送会正常触发 Pages 构建；CI 用 GITHUB_TOKEN 推送不会，由 workflow 另外请求构建。
+#
 # 环境变量：
 #   PAGES_REPO    推送地址，默认本仓库（测试时可换成本机的假仓库）
 #   PAGES_BRANCH  发布分支，默认 gh-pages
@@ -16,6 +19,21 @@ REPO="${PAGES_REPO:-https://github.com/aoe-top/le.aoe.top.git}"
 BRANCH="${PAGES_BRANCH:-gh-pages}"
 
 cd "$(dirname "$0")/.."
+
+if [ "${GITHUB_ACTIONS:-}" != true ]; then
+  if [ -n "$(git status --porcelain)" ]; then
+    echo "✗ 工作区有没提交的改动或新文件，先提交或收起再发布：" >&2
+    git status --short >&2
+    exit 1
+  fi
+  git fetch -q origin main
+  if [ "$(git rev-parse HEAD)" != "$(git rev-parse FETCH_HEAD)" ]; then
+    echo "✗ 只能发布 origin/main 的最新提交：现在 HEAD 是 $(git rev-parse --short HEAD)，origin/main 是 $(git rev-parse --short FETCH_HEAD)。" >&2
+    echo "  先合并到 main，再 git switch main && git pull 后重跑。" >&2
+    exit 1
+  fi
+fi
+
 src="$(git rev-parse --short HEAD)"
 # CI 里没有 git 身份，用 Actions 机器人的
 name="$(git config user.name || echo 'github-actions[bot]')"
@@ -24,8 +42,9 @@ email="$(git config user.email || echo '41898282+github-actions[bot]@users.norep
 if [ "${SKIP_BUILD:-}" != 1 ]; then
   yarn build
 fi
-# 正式构建检查：CNAME、.nojekyll、_astro 都在，草稿没有混进来
-yarn verify
+# 正式构建检查（同 yarn verify）：CNAME、.nojekyll、_astro 都在，草稿没有混进来。
+# 直接用 node 跑，CI 的发布 job 不需要 yarn
+node scripts/check-dist.mjs
 
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT

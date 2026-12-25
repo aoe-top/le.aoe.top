@@ -104,8 +104,8 @@
 
 ## 发布
 
-- **自动**：`main` 有新提交时，`.github/workflows/deploy.yml` 构建（含草稿和不含草稿各一次）并检查，然后用 `GITHUB_TOKEN` 把 `dist/` 作为一个普通提交推到本仓库的 `gh-pages` 分支，Pages 从它的根目录发布。只有发布这一步有写权限。PR 上只构建和检查，不发布；在别的分支上手动运行也不发布。
-- **手动**：在本机跑 `yarn deploy`。它会构建、检查，再用本机 git 的 HTTPS 凭据推到本仓库的 `gh-pages`。内容没变就不提交。
+- **自动**：`main` 有新提交时，`.github/workflows/deploy.yml` 构建（含草稿和不含草稿各一次）并检查，然后用 `GITHUB_TOKEN` 把 `dist/` 作为一个普通提交推到本仓库的 `gh-pages` 分支，Pages 从它的根目录发布。用 `GITHUB_TOKEN` 推的提交不会自动触发 Pages 构建，所以推完后 workflow 会请求一次构建，并等它按 `gh-pages` 的头建好，约 5 分钟内没建好 run 就失败。本仓库还没开 Pages 时只给一条 warning。只有发布这个 job 有写权限，它不装依赖。PR 上只构建和检查，不发布；在别的分支上手动运行也不发布。在 `main` 上手动运行 `Build and deploy` 可以重新发布一次。
+- **手动**：在本机跑 `yarn deploy`。它只发布 `origin/main` 的最新提交：工作区要干净，当前 HEAD 要等于 `origin/main`，否则直接退出。它会构建、检查，再用本机 git 的 HTTPS 凭据推到本仓库的 `gh-pages`，Pages 会自动重新构建。内容没变就不提交。
 - 不强推，每次发布都留一个提交。`gh-pages` 还不存在时，第一次发布会建一个不带源码历史的新分支。`gh-pages` 只放构建产物，不要手改，也不要往里合并 `main`。
 - `public/CNAME` 和 `public/.nojekyll` 会原样进 `dist/`。CNAME 保住自定义域名，`.nojekyll` 让 Pages 不跑 Jekyll（否则 `_astro/` 目录会被丢掉）。
 
